@@ -2188,12 +2188,13 @@
                                 <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
                                     <div class="form-group" style="margin-bottom:10px;">
                                         <label>Payment Method</label>
-                                        <select id="dia-purchaser-paymode">
-                                            <option value="Cash">Cash</option>
-                                            <option value="Bank Transfer">Bank Transfer</option>
-                                            <option value="EasyPaisa">EasyPaisa</option>
-                                            <option value="JazzCash">JazzCash</option>
-                                        </select>
+                                        <select id="dia-purchaser-paymode" onchange="checkPurchaserPaymentMode()">
+    <option value="Cash">Cash</option>
+    <option value="Credit">Credit (Udhar)</option>
+    <option value="Bank Transfer">Bank Transfer</option>
+    <option value="EasyPaisa">EasyPaisa</option>
+    <option value="JazzCash">JazzCash</option>
+</select>
                                     </div>
                                     <div class="form-group" style="margin-bottom:10px;">
                                         <label>Paid Amount (Rs.) *</label>
@@ -4443,7 +4444,7 @@ window.alert = function(message) {
 };
        
    
-   const firebaseConfig = {
+    const firebaseConfig = {
     apiKey: "AIzaSyB85O1hZ5y2KaAGnAXSosyh0N15ZE0_EJQ",
     authDomain: "abdullah-demo-98623.firebaseapp.com",
     projectId: "abdullah-demo-98623",
@@ -5174,10 +5175,18 @@ const auth = firebase.auth();
                 paidAmount = totalBill;
             }
 
-            const remainingDue = Math.max(0, totalBill - paidAmount);
+            let remainingDue = Math.max(0, totalBill - paidAmount);
             let paymentStatus = 'Paid';
-            if (remainingDue > 0 && paidAmount > 0) paymentStatus = 'Partial';
-            else if (paidAmount === 0 && totalBill > 0) paymentStatus = 'Unpaid';
+            
+            if (paymentMode === 'Credit') {
+                paidAmount = 0;
+                remainingDue = totalBill;
+                paymentStatus = 'Unpaid';
+            } else if (remainingDue > 0 && paidAmount > 0) {
+                paymentStatus = 'Partial';
+            } else if (paidAmount === 0 && totalBill > 0) {
+                paymentStatus = 'Unpaid';
+            }
 
             try {
                 saveBtn.disabled = true;
@@ -9631,7 +9640,12 @@ window.showInvoiceModal = function(sale) {
     const rawDate = sale.date || '';
     if (invDateEl) invDateEl.textContent = rawDate.substring(0, 10) || new Date().toISOString().slice(0, 10);
     if (invTimeEl) invTimeEl.textContent = rawDate.length > 11 ? rawDate.substring(11, 16) : new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-    if (custEl) custEl.textContent = (sale.customerName && sale.customerName !== 'Walk-in') ? sale.customerName : 'Cash Customer';
+    
+    if (custEl) {
+        let cName = (sale.customerName && sale.customerName !== 'Walk-in') ? sale.customerName : 'Cash Customer';
+        let cPhone = sale.customerPhone ? ` (${sale.customerPhone})` : '';
+        custEl.textContent = cName + cPhone;
+    }
 
     // 3. Items Rendering with Controlled Column Percentages (No Cutting)
     const tbody = document.getElementById('invoice-items-body');
@@ -16152,6 +16166,25 @@ window.initStockAuditView = function() {
             selectEl.innerHTML += `<option value="${branch.id}">${branch.name} - ${branch.area}</option>`;
         });
         selectEl.value = currentSelected;
+    }
+};
+
+
+window.checkPurchaserPaymentMode = function() {
+    const payMode = document.getElementById('dia-purchaser-paymode')?.value;
+    const paidInput = document.getElementById('dia-purchaser-paid');
+    if (!paidInput) return;
+
+    if (payMode === 'Credit') {
+        paidInput.value = '0';
+        paidInput.disabled = true;
+        window.calcRemainingDues();
+    } else {
+        paidInput.disabled = false;
+        if (paidInput.value === '0') {
+            paidInput.value = '';
+            window.calcRemainingDues();
+        }
     }
 };
 
